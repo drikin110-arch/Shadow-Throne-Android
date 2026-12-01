@@ -14,6 +14,7 @@ var timer := 0.0
 var power := 0
 var armor := 0
 var shop: Button
+var loot: Array[Node3D] = []
 var rng := RandomNumberGenerator.new()
 
 func model(parent: Node3D, mesh: Mesh, color: Color, pos: Vector3) -> MeshInstance3D:
@@ -111,6 +112,15 @@ func spawn_wave():
 		if wave%5==0 and i==0:
 			f.scale = Vector3.ONE*2
 			f.set_meta("health",200.0)
+		if i%3==1:
+			f.set_meta("speed",3.5)
+			f.scale=Vector3.ONE*0.8
+		elif i%3==2:
+			f.set_meta("speed",1.5)
+			f.set_meta("health",65.0+wave*6)
+			f.scale=Vector3.ONE*1.3
+		else:
+			f.set_meta("speed",2.3)
 		foes.append(f)
 
 func skill(i: int):
@@ -128,6 +138,13 @@ func damage(f: Node3D, amount: float):
 	var h: float = f.get_meta("health")-amount
 	f.set_meta("health",h)
 	if h<=0:
+		if rng.randf()<0.25 or f.scale.x>=2.0:
+			var chest := Node3D.new()
+			add_child(chest)
+			chest.position=f.position
+			block(chest,Vector3(0.9,0.65,0.65),Color(0.4,0.23,0.09),Vector3(0,0.35,0))
+			block(chest,Vector3(0.94,0.15,0.69),Color.GOLD,Vector3(0,0.7,0))
+			loot.append(chest)
 		foes.erase(f)
 		f.queue_free()
 		gold+=10
@@ -168,9 +185,16 @@ func _process(delta):
 		f.rotation.y=atan2(hero.position.x-f.position.x,hero.position.z-f.position.z)
 		f.get_child(0).position.y=0.9+sin(timer*10+f.position.x)*0.09
 		if dist>1.5:
-			f.position=f.position.move_toward(hero.position,delta*2.3)
+			f.position=f.position.move_toward(hero.position,delta*float(f.get_meta("speed",2.3)))
 		else:
 			hp-=delta*maxf(0.8,3.0-armor*0.25)
+	for chest in loot.duplicate():
+		if chest.position.distance_to(hero.position)<1.6:
+			gold+=rng.randi_range(15,45)
+			if rng.randf()<0.3:
+				power+=1
+			loot.erase(chest)
+			chest.queue_free()
 	if foes.is_empty():
 		spawn_wave()
 	status.text="HP %d   Уровень %d   Золото %d   Волна %d" % [hp,level,gold,wave]
