@@ -11,6 +11,9 @@ var wave := 0
 var cooldown := 0.0
 var status: Label
 var timer := 0.0
+var power := 0
+var armor := 0
+var shop: Button
 var rng := RandomNumberGenerator.new()
 
 func model(parent: Node3D, mesh: Mesh, color: Color, pos: Vector3) -> MeshInstance3D:
@@ -84,7 +87,20 @@ func _ready():
 		b.position = Vector2(810+i*145,590)
 		b.size = Vector2(135,100)
 		b.pressed.connect(skill.bind(i))
+	shop = Button.new()
+	ui.add_child(shop)
+	shop.position = Vector2(24,590)
+	shop.size = Vector2(300,100)
+	shop.pressed.connect(buy_item)
 	spawn_wave()
+
+func buy_item():
+	var cost := 40+power*20
+	if gold>=cost:
+		gold-=cost
+		power+=1
+		armor+=1
+		hp=minf(100,hp+20)
 
 func spawn_wave():
 	wave += 1
@@ -106,7 +122,7 @@ func skill(i: int):
 		return
 	for f in foes.duplicate():
 		if f.position.distance_to(hero.position)<[3.0,6.0][i]:
-			damage(f, [35.0,55.0][i]+level*5)
+			damage(f, [35.0,55.0][i]+level*5+power*12)
 
 func damage(f: Node3D, amount: float):
 	var h: float = f.get_meta("health")-amount
@@ -140,14 +156,21 @@ func _process(delta):
 		status.text="Поражение — волна %d" % wave
 		return
 	cooldown=maxf(0,cooldown-delta)
+	timer+=delta
+	shop.text="Купить усиление: %d" % (40+power*20)
+	if hero.position.distance_to(target)>0.2:
+		hero.rotation.y=atan2(target.x-hero.position.x,target.z-hero.position.z)
+		hero.get_child(0).position.y=0.9+sin(timer*12)*0.08
 	hero.position=hero.position.move_toward(target,delta*6)
 	camera.position=hero.position+Vector3(9,15,12)
 	for f in foes:
 		var dist := f.position.distance_to(hero.position)
+		f.rotation.y=atan2(hero.position.x-f.position.x,hero.position.z-f.position.z)
+		f.get_child(0).position.y=0.9+sin(timer*10+f.position.x)*0.09
 		if dist>1.5:
 			f.position=f.position.move_toward(hero.position,delta*2.3)
 		else:
-			hp-=delta*3
+			hp-=delta*maxf(0.8,3.0-armor*0.25)
 	if foes.is_empty():
 		spawn_wave()
 	status.text="HP %d   Уровень %d   Золото %d   Волна %d" % [hp,level,gold,wave]
